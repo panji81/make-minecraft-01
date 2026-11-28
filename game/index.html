@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seedfall</title>
+<style>
+  :root {
+    --ink: #14131a;
+    --ink-soft: rgba(20, 19, 26, 0.62);
+    --paper: #f4eddd;
+    --moss: #baf880;
+    --glass: #7ee0ff;
+    --cinder: #ff804c;
+    --warm: #ffd9a0;
+    --panel: rgba(18, 17, 24, 0.58);
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    background: #0e0d13;
+    color: var(--paper);
+    font-family: ui-sans-serif, system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+  }
+  canvas#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  .hidden { display: none !important; }
+
+  /* ---------------------------------------------------------------- title */
+  #title {
+    position: fixed;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background:
+      radial-gradient(120% 90% at 50% 110%, rgba(14, 13, 19, 0.25), rgba(14, 13, 19, 0.86) 70%),
+      linear-gradient(180deg, rgba(14, 13, 19, 0.55), rgba(14, 13, 19, 0.18) 40%, rgba(14, 13, 19, 0.72));
+    backdrop-filter: blur(1.5px);
+  }
+  .title-inner { width: min(760px, 88vw); text-align: center; padding: 24px; }
+  .kicker {
+    font-size: 12px;
+    letter-spacing: 0.42em;
+    text-transform: uppercase;
+    color: var(--warm);
+    opacity: 0.85;
+    margin-bottom: 12px;
+  }
+  h1 {
+    margin: 0;
+    font-family: "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
+    font-weight: 400;
+    font-size: clamp(58px, 11vw, 132px);
+    letter-spacing: 0.14em;
+    line-height: 0.92;
+    text-shadow: 0 6px 40px rgba(0, 0, 0, 0.55);
+    background: linear-gradient(180deg, #fff8e6 12%, #ffd9a0 62%, #d8a06c 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .tagline {
+    margin: 14px 0 0;
+    font-size: clamp(15px, 1.6vw, 19px);
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #f7eeda;
+    opacity: 0.92;
+  }
+  .blurb {
+    margin: 20px auto 0;
+    max-width: 560px;
+    font-size: 15px;
+    line-height: 1.65;
+    color: rgba(244, 237, 221, 0.82);
+  }
+  .blurb b { color: var(--moss); font-weight: 600; }
+  .blurb i { color: var(--glass); font-style: normal; }
+  .controls {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 8px 18px;
+    margin: 26px auto 0;
+    max-width: 620px;
+    font-size: 12.5px;
+    color: rgba(244, 237, 221, 0.72);
+    text-align: left;
+  }
+  .controls span { display: flex; gap: 8px; align-items: baseline; }
+  .controls kbd {
+    font-family: inherit;
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    border: 1px solid rgba(244, 237, 221, 0.32);
+    border-radius: 4px;
+    padding: 2px 6px;
+    color: var(--paper);
+    background: rgba(244, 237, 221, 0.06);
+    white-space: nowrap;
+  }
+  button.begin {
+    margin-top: 30px;
+    padding: 15px 42px;
+    font-size: 13px;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: #211a12;
+    background: linear-gradient(180deg, #ffecc4, #f2c483);
+    border: 0;
+    border-radius: 3px;
+    cursor: pointer;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+    transition: transform 0.12s ease, filter 0.12s ease;
+  }
+  button.begin:hover { transform: translateY(-1px); filter: brightness(1.06); }
+  .fine { margin-top: 16px; font-size: 11.5px; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(244, 237, 221, 0.5); }
+
+  /* ---------------------------------------------------------------- hud */
+  #hud { position: fixed; inset: 0; pointer-events: none; }
+  .hud-top {
+    position: absolute;
+    top: 18px;
+    left: 20px;
+    right: 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid rgba(244, 237, 221, 0.14);
+    border-radius: 4px;
+    padding: 11px 13px;
+    backdrop-filter: blur(6px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  }
+  .collected { min-width: 216px; }
+  .collected-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-size: 10px;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: rgba(244, 237, 221, 0.62);
+    margin-bottom: 8px;
+  }
+  .collected-head b { color: var(--warm); font-weight: 600; letter-spacing: 0.1em; }
+  .bloom-row { display: flex; align-items: center; gap: 9px; font-size: 12.5px; margin-top: 5px; }
+  .dot { width: 9px; height: 9px; border-radius: 2px; box-shadow: 0 0 9px currentColor; flex: none; }
+  .bloom-row .name { flex: 1; color: rgba(244, 237, 221, 0.86); letter-spacing: 0.05em; }
+  .bloom-row .count { font-variant-numeric: tabular-nums; color: rgba(244, 237, 221, 0.62); letter-spacing: 0.06em; }
+  .bloom-row .count b { color: var(--paper); font-weight: 600; }
+  .bloom-row.done .count b { color: var(--moss); }
+  .seedline { margin-top: 9px; font-size: 11px; letter-spacing: 0.06em; color: rgba(244, 237, 221, 0.52); }
+
+  .clock { text-align: right; min-width: 168px; }
+  .clock .label { font-size: 10px; letter-spacing: 0.26em; text-transform: uppercase; color: rgba(244, 237, 221, 0.62); }
+  .clock .time {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 25px;
+    letter-spacing: 0.06em;
+    margin: 3px 0 7px;
+    color: var(--paper);
+    font-variant-numeric: tabular-nums;
+  }
+  .clock.late .time { color: #ffb277; }
+  .bar { height: 3px; background: rgba(244, 237, 221, 0.16); border-radius: 2px; overflow: hidden; }
+  .bar > i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #ffe7b4, #ff9a58); transition: width 0.25s linear; }
+
+  #crosshair {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 16px;
+    height: 16px;
+    margin: -8px 0 0 -8px;
+    opacity: 0.82;
+  }
+  #crosshair::before, #crosshair::after {
+    content: "";
+    position: absolute;
+    background: #fff7e0;
+    box-shadow: 0 0 4px rgba(0, 0, 0, 0.6);
+  }
+  #crosshair::before { left: 7px; top: 0; width: 1.5px; height: 16px; }
+  #crosshair::after { top: 7px; left: 0; height: 1.5px; width: 16px; }
+
+  .toast {
+    position: absolute;
+    left: 50%;
+    bottom: 140px;
+    transform: translateX(-50%);
+    max-width: min(680px, 84vw);
+    text-align: center;
+    font-size: 13.5px;
+    letter-spacing: 0.03em;
+    color: #fff6e2;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.75);
+    opacity: 0;
+    transition: opacity 0.35s ease;
+  }
+  .toast.show { opacity: 1; }
+
+  .hotbar-wrap { position: absolute; bottom: 22px; left: 0; right: 0; display: grid; place-items: center; }
+  .hotbar { display: flex; gap: 7px; padding: 8px; background: rgba(18, 17, 24, 0.5); border-radius: 6px; border: 1px solid rgba(244, 237, 221, 0.12); backdrop-filter: blur(6px); }
+  .slot {
+    position: relative;
+    width: 56px;
+    height: 62px;
+    border-radius: 4px;
+    border: 1px solid rgba(244, 237, 221, 0.14);
+    background: rgba(244, 237, 221, 0.04);
+    display: grid;
+    place-items: center;
+    padding-top: 6px;
+  }
+  .slot.active { border-color: #ffedc6; background: rgba(255, 237, 198, 0.14); box-shadow: 0 0 0 1px rgba(255, 237, 198, 0.5), 0 6px 18px rgba(0, 0, 0, 0.35); }
+  .slot .num { position: absolute; top: 2px; left: 5px; font-size: 9.5px; color: rgba(244, 237, 221, 0.5); letter-spacing: 0.08em; }
+  .slot .count { position: absolute; bottom: 2px; right: 5px; font-size: 12px; font-variant-numeric: tabular-nums; color: #fff6e2; }
+  .slot .swatch { width: 26px; height: 26px; border-radius: 2px; box-shadow: inset 0 -6px 0 rgba(0, 0, 0, 0.18), inset 0 6px 0 rgba(255, 255, 255, 0.16); }
+  .slot .sprout { width: 26px; height: 26px; display: grid; place-items: center; }
+  .slot .sprout i {
+    display: block;
+    width: 4px;
+    height: 20px;
+    border-radius: 2px;
+    background: currentColor;
+    box-shadow: 8px 7px 0 -1px currentColor, -8px 11px 0 -1px currentColor;
+    opacity: 0.95;
+  }
+  .slot .label { position: absolute; bottom: 12px; left: 0; right: 0; text-align: center; font-size: 8.5px; letter-spacing: 0.06em; text-transform: uppercase; color: rgba(244, 237, 221, 0.5); }
+  .slot.empty { opacity: 0.4; }
+
+  .hintline {
+    position: absolute;
+    bottom: 100px;
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-size: 11.5px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: rgba(244, 237, 221, 0.52);
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
+  }
+  #duskwash {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0;
+    background: radial-gradient(120% 80% at 50% 50%, rgba(84, 40, 80, 0) 30%, rgba(46, 20, 54, 0.75) 100%);
+    transition: opacity 0.6s ease;
+  }
+
+  /* ---------------------------------------------------------------- overlays */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: rgba(12, 11, 17, 0.68);
+    backdrop-filter: blur(3px);
+    text-align: center;
+    padding: 24px;
+  }
+  .overlay h2 {
+    font-family: "Palatino Linotype", Palatino, Georgia, serif;
+    font-weight: 400;
+    font-size: clamp(36px, 6vw, 62px);
+    letter-spacing: 0.08em;
+    margin: 0 0 10px;
+    color: #fff3da;
+  }
+  .overlay p { margin: 0 auto 8px; max-width: 520px; line-height: 1.6; color: rgba(244, 237, 221, 0.8); font-size: 14.5px; }
+  .overlay .stats { margin: 18px auto 0; display: flex; gap: 26px; justify-content: center; font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: rgba(244, 237, 221, 0.55); }
+  .overlay .stats b { display: block; margin-top: 6px; font-size: 22px; letter-spacing: 0.04em; color: #fff3da; font-weight: 500; }
+  .overlay button {
+    margin-top: 26px;
+    padding: 13px 34px;
+    font-size: 12px;
+    letter-spacing: 0.26em;
+    text-transform: uppercase;
+    color: #211a12;
+    background: linear-gradient(180deg, #ffecc4, #f2c483);
+    border: 0;
+    border-radius: 3px;
+    cursor: pointer;
+  }
+  .overlay button.ghost { background: transparent; color: rgba(244, 237, 221, 0.8); border: 1px solid rgba(244, 237, 221, 0.3); margin-left: 10px; }
+
+  #loading {
+    position: fixed; inset: 0; display: grid; place-items: center;
+    background: #0e0d13; color: rgba(244, 237, 221, 0.7);
+    font-size: 12px; letter-spacing: 0.32em; text-transform: uppercase; z-index: 20;
+  }
+  #loading .seed { animation: breathe 1.4s ease-in-out infinite; }
+  @keyframes breathe { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="Seedfall: a voxel valley where planted seeds grow into the blocks you build with"></canvas>
+
+<div id="loading"><div class="seed">sowing the valley…</div></div>
+
+<div id="title" class="hidden">
+  <div class="title-inner">
+    <div class="kicker">a voxel garden</div>
+    <h1>SEEDFALL</h1>
+    <p class="tagline">Plant it · wait for it · build with it</p>
+    <p class="blurb">
+      The Stoneheart at the valley's heart has gone dim. Its three blooms are the only blocks worth
+      building with — <b>Mossheart</b>, <i>Glasswing</i>, <span style="color: var(--cinder)">Cindercap</span> —
+      and every one of them has to <b>grow out of a seed you plant</b>.
+      Carry blooms home to the Stoneheart before dusk.
+    </p>
+    <div class="controls">
+      <span><kbd>W A S D</kbd> walk</span>
+      <span><kbd>mouse</kbd> look</span>
+      <span><kbd>shift</kbd> run</span>
+      <span><kbd>space</kbd> jump</span>
+      <span><kbd>left click</kbd> break</span>
+      <span><kbd>right click</kbd> plant / place</span>
+      <span><kbd>1–7</kbd> or <kbd>wheel</kbd> hotbar</span>
+      <span><kbd>esc</kbd> pause</span>
+    </div>
+    <button class="begin" id="start">Begin the day</button>
+    <p class="fine">One day, 8 minutes. 45 blooms, or the valley goes dark.</p>
+  </div>
+</div>
+
+<div id="hud" class="hidden">
+  <div class="hud-top">
+    <div class="panel collected">
+      <div class="collected-head"><span>The Stoneheart wants</span><b id="carried-label">0 carried</b></div>
+      <div id="bloom-rows"></div>
+      <div class="seedline" id="seedline">Seeds: 3 · 3 · 3</div>
+    </div>
+    <div class="panel clock" id="clock-panel">
+      <div class="label">dusk in</div>
+      <div class="time" id="clock">08:00</div>
+      <div class="bar"><i id="clock-bar"></i></div>
+    </div>
+  </div>
+  <div id="crosshair"></div>
+  <div class="hintline" id="hintline">WASD to walk · left click breaks · right click plants</div>
+  <div class="toast" id="toast"></div>
+  <div class="hotbar-wrap"><div class="hotbar" id="hotbar"></div></div>
+</div>
+<div id="duskwash"></div>
+
+<div id="overlay" class="overlay hidden"></div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
